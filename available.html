@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天ノ宮略團請假表</title>
+<style>
+  :root { color-scheme:light; --bg:#f4f6f9; --card:#fff; --ink:#1c2430; --muted:#667085; --line:#e3e7ee; --accent:#2f5bea; --off:#d92d20; --offbg:#fdecea; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif; background:var(--bg); color:var(--ink); }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; border:1px solid var(--line); background:var(--card); border-radius:8px; padding:7px 12px; }
+  button:disabled { cursor:default; opacity:.45; }
+  button:focus-visible, input:focus-visible { outline:3px solid #9db4ff; outline-offset:1px; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+
+  .app { display:grid; grid-template-columns:220px minmax(0,1fr); min-height:100vh; }
+  nav { background:var(--card); border-right:1px solid var(--line); padding:18px 12px; }
+  nav h1 { font-size:17px; margin:0 8px 14px; }
+  nav button { display:flex; align-items:center; gap:8px; width:100%; text-align:left; border-color:transparent; margin-bottom:3px; overflow-wrap:anywhere; }
+  nav button.active { background:#e9eefd; border-color:#c5d2fb; font-weight:600; }
+  nav .label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em; margin:16px 8px 6px; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; }
+  main { padding:22px; max-width:1100px; width:100%; }
+
+  .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card small { color:var(--muted); display:block; }
+  .card strong { font-size:22px; display:block; }
+
+  .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
+  .toolbar h2 { margin:0 auto 0 0; font-size:20px; }
+  .grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .dow { background:#fafbfc; color:var(--muted); font-size:12px; font-weight:600; text-align:center; padding:7px 0; }
+  .day { background:var(--card); border:0; border-radius:0; min-height:100px; padding:6px; display:flex; flex-direction:column; align-items:stretch; gap:3px; text-align:left; min-width:0; }
+  .day.other-month > * , .day.other-month::after { opacity:.6; }
+  .day .num { font-weight:600; font-size:13px; }
+  .day.today .num { background:var(--accent); color:#fff; border-radius:999px; width:24px; height:24px; display:grid; place-items:center; }
+  .day.selected { box-shadow:inset 0 0 0 2px var(--accent); }
+  .chip { font-size:12px; border-radius:5px; padding:1px 6px; border-left:4px solid; background:#f2f4f7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .count { display:none; font-size:12px; font-weight:700; color:var(--off); }
+  .day.off { background:var(--offbg); box-shadow:inset 0 0 0 2px var(--off); }
+  .day.off .tag { color:var(--off); font-size:12px; font-weight:700; }
+  .day.changed::after { content:"未儲存"; font-size:10px; color:var(--muted); margin-top:auto; }
+  .day:disabled { opacity:.5; }
+
+  .editor { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:16px; }
+  .editor label { flex:1 1 220px; font-weight:600; }
+  .editor input { display:block; width:100%; margin-top:5px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-weight:400; }
+  .hint { color:var(--muted); margin:0 0 12px; }
+  #detail { margin-top:14px; }
+  #detail h3 { margin:0 0 8px; font-size:15px; }
+  #status { position:fixed; right:16px; bottom:16px; max-width:min(420px,90vw); background:var(--ink); color:#fff; padding:10px 14px; border-radius:8px; }
+  #status.error { background:var(--off); }
+  #demo { background:#fff4d6; border:1px solid #f0d58c; border-radius:8px; padding:8px 12px; margin-bottom:14px; }
+  [hidden] { display:none !important; }
+
+  @media (max-width:720px) {
+    .app { display:block; }
+    nav { border-right:0; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:4px; padding:12px; }
+    nav h1, nav .label { width:100%; margin:4px; }
+    nav button { width:auto; border-color:var(--line); }
+    main { padding:12px; }
+    .stats { grid-template-columns:1fr; }
+    .day { min-height:64px; padding:4px; }
+    .chip { display:none; }
+    .count { display:block; }
+    .day.off .tag, .day.changed::after { font-size:9px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="nav" aria-label="檢視"></nav>
+  <main>
+    <div id="demo" hidden>預覽模式：未連接 Google 試算表，資料不會儲存。</div>
+    <section id="stats" class="stats"></section>
+    <section id="editor" class="card editor" hidden>
+      <label>顯示名稱
+        <input id="name" maxlength="30" autocomplete="off">
+      </label>
+      <button id="discard">捨棄變更</button>
+      <button id="save" class="primary">儲存變更</button>
+    </section>
+    <div class="toolbar">
+      <h2 id="month"></h2>
+      <button id="prev" aria-label="上個月">&#8249;</button>
+      <button id="todayBtn">今天</button>
+      <button id="next" aria-label="下個月">&#8250;</button>
+      <button id="refresh">重新整理</button>
+    </div>
+    <p id="hint" class="hint"></p>
+    <div id="calendar" class="grid"></div>
+    <section id="detail" class="card"></section>
+  </main>
+</div>
+<div id="status" role="status" hidden></div>
+
+<script>
+(function () {
+  // ===== 設定：貼上 Apps Script 網頁應用程式網址（以 /exec 結尾）=====
+  // 留空則為預覽模式。
+  const API_URL = 'https://script.google.com/macros/s/AKfycbx-NxcRyj8sxoZVgRzCtmYhHIhgHmSu-5UbAbn2TU8xoor6lIcD8if1VEj2OhW2hECt/exec';
+  const CODE_KEY = 'teamScheduleCode';
+
+  const COLORS = ['#2f5bea','#d9480f','#0f8a5f','#9c36b5','#c2255c','#0b7285','#8a6d00','#5f3dc4'];
+  const $ = id => document.getElementById(id);
+  const connected = API_URL !== '';
+
+  let data = null;          // { members:[{id,name}], unavailable:{id:[dates]} }
+  let view = 'team';        // 'team' or a member id
+  let draft = null;         // { name, dates:Set } while on a member view
+  let busy = false;
+  const today = iso(new Date());
+  let shown = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let selected = today;
+
+  // ----- server calls -----
+  let memoryCode = '';   // fallback when browser storage is blocked
+  function getCode() {
+    try { return localStorage.getItem(CODE_KEY) || memoryCode; } catch (e) { return memoryCode; }
+  }
+  function setCode(code) {
+    memoryCode = code;
+    try {
+      if (code) localStorage.setItem(CODE_KEY, code); else localStorage.removeItem(CODE_KEY);
+    } catch (e) { /* keep the in-memory copy */ }
+  }
+
+  async function call(action, change) {
+    if (!connected) return demoCall(action, change);
+    let code = getCode();
+    if (!code) {
+      code = (prompt('請輸入團隊通行碼') || '').trim();
+      if (!code) throw new Error('需要通行碼，請按「重新整理」再試。');
+    }
+    let reply;
+    try {
+      // text/plain avoids a CORS preflight, which Apps Script cannot answer
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, code, change })
+      });
+      reply = await res.json();
+    } catch (e) {
+      throw new Error('無法連接伺服器，請檢查網路、API 網址及部署權限。');
+    }
+    if (!reply.ok) {
+      if (reply.badCode) setCode('');
+      throw new Error(reply.error);
+    }
+    setCode(code);
+    return reply.data;
+  }
+  let demoData;
+  function demoCall(fn, c) {
+    if (!demoData) {
+      demoData = { members: [], unavailable: {} };
+      for (let i = 1; i <= 8; i++) {
+        demoData.members.push({ id: 'm' + i, name: '成員 ' + i });
+        demoData.unavailable['m' + i] = [];
+      }
+      // 預覽範例：兩位成員在 2027 年 1 月 1 日不在
+      demoData.unavailable.m1 = ['2027-01-01'];
+      demoData.unavailable.m2 = ['2027-01-01'];
+    }
+    if (fn === 'saveMember') {
+      if (c.name !== null) demoData.members.find(m => m.id === c.memberId).name = c.name;
+      const set = new Set(demoData.unavailable[c.memberId]);
+      c.remove.forEach(d => set.delete(d));
+      c.add.forEach(d => set.add(d));
+      demoData.unavailable[c.memberId] = [...set].sort();
+    }
+    return Promise.resolve(JSON.parse(JSON.stringify(demoData)));
+  }
+
+  // ----- helpers -----
+  function iso(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function fromIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+  function dateText(s) {
+    return fromIso(s).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
+  }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;   // textContent keeps names from being run as HTML
+    return n;
+  }
+  const colorOf = id => COLORS[data.members.findIndex(m => m.id === id) % COLORS.length];
+  const offOn = date => data.members.filter(m => data.unavailable[m.id].includes(date));
+  const member = () => data.members.find(m => m.id === view);
+
+  function changes() {
+    if (view === 'team' || !draft) return null;
+    const saved = new Set(data.unavailable[view]);
+    const name = draft.name.trim();
+    return {
+      memberId: view,
+      name: name !== member().name ? name : null,
+      add: [...draft.dates].filter(d => !saved.has(d)),
+      remove: [...saved].filter(d => !draft.dates.has(d))
+    };
+  }
+  function dirty() {
+    const c = changes();
+    return !!c && (c.name !== null || c.add.length > 0 || c.remove.length > 0);
+  }
+
+  let statusTimer;
+  function status(msg, isError) {
+    const s = $('status');
+    clearTimeout(statusTimer);
+    s.textContent = msg;
+    s.className = isError ? 'error' : '';
+    s.hidden = !msg;
+    if (msg && !isError) statusTimer = setTimeout(() => { s.hidden = true; }, 3000);
+  }
+
+  function startDraft() {
+    draft = view === 'team' ? null : { name: member().name, dates: new Set(data.unavailable[view]) };
+    if (draft) $('name').value = draft.name;
+  }
+  function switchView(next) {
+    if (busy || next === view) return;
+    if (dirty() && !confirm('有尚未儲存的變更，確定要離開嗎？')) return;
+    status('');
+    view = next;
+    startDraft();
+    render();
+  }
+
+  // ----- rendering -----
+  function render() {
+    renderNav(); renderStats(); renderCalendar(); renderDetail(); renderButtons();
+  }
+
+  function renderNav() {
+    const nav = $('nav');
+    nav.replaceChildren(el('h1', '', '天ノ宮略團請假表'));
+    const add = (id, label, color) => {
+      const b = el('button', id === view ? 'active' : '');
+      if (color) { const dot = el('span', 'dot'); dot.style.background = color; b.append(dot); }
+      b.append(el('span', '', label));
+      b.setAttribute('aria-pressed', id === view);
+      b.onclick = () => switchView(id);
+      nav.append(b);
+    };
+    add('team', '天ノ宮略團隊總覽');
+    nav.append(el('div', 'label', '天ノ宮略團隊成員'));
+    data.members.forEach(m => add(m.id, m.name, colorOf(m.id)));
+  }
+
+  function renderStats() {
+    const box = $('stats');
+    box.hidden = view !== 'team';
+    if (box.hidden) return;
+    const offToday = offOn(today);
+    const week = new Set();
+    const d = fromIso(today);
+    for (let i = 0; i < 7; i++) {
+      offOn(iso(d)).forEach(m => week.add(m.name));
+      d.setDate(d.getDate() + 1);
+    }
+    const card = (label, value, sub) => {
+      const c = el('div', 'card');
+      c.append(el('small', '', label), el('strong', '', value), el('small', '', sub));
+      return c;
+    };
+    box.replaceChildren(
+      card('今天可出團', (data.members.length - offToday.length) + ' / ' + data.members.length, dateText(today)),
+      card('今天不在', offToday.length + ' 人', offToday.map(m => m.name).join('、') || '無'),
+      card('未來 7 天有人不在', week.size + ' 人', [...week].join('、') || '無')
+    );
+  }
+
+  function renderCalendar() {
+    const y = shown.getFullYear(), m = shown.getMonth();
+    $('month').textContent = shown.toLocaleDateString('zh-TW', { month: 'long', year: 'numeric' });
+    $('hint').textContent = view === 'team'
+      ? '日期格內顯示不在的成員，點選日期可查看詳情。'
+      : '點選日期可標記或取消「不在」，完成後請按儲存。過去的日期無法修改。';
+    const cal = $('calendar');
+    cal.replaceChildren(...['週日','週一','週二','週三','週四','週五','週六'].map(d => el('div', 'dow', d)));
+    const lead = new Date(y, m, 1).getDay();
+    const days = new Date(y, m + 1, 0).getDate();
+    const cells = Math.ceil((lead + days) / 7) * 7;
+
+    for (let i = 0; i < cells; i++) {
+      const n = i - lead + 1;
+      // Date() rolls day numbers outside this month into the previous or next month
+      const cellDate = new Date(y, m, n);
+      const date = iso(cellDate);
+      const b = el('button', 'day');
+      const outside = n < 1 || n > days;
+      if (outside) b.classList.add('other-month');
+      b.dataset.date = date;
+      if (date === today) b.classList.add('today');
+      b.append(el('span', 'num', outside ? (cellDate.getMonth() + 1) + '/' + cellDate.getDate() : String(n)));
+      let label = dateText(date);
+
+      if (view === 'team') {
+        const off = offOn(date);
+        off.forEach(p => {
+          const chip = el('span', 'chip', p.name);
+          chip.style.borderColor = colorOf(p.id);
+          b.append(chip);
+        });
+        if (off.length) b.append(el('span', 'count', off.length + ' 人不在'));
+        label += off.length ? '，不在：' + off.map(p => p.name).join('、') : '，全員可出團';
+        if (date === selected) b.classList.add('selected');
+        b.onclick = () => { selected = date; renderCalendar(); renderDetail(); };
+      } else {
+        const isOff = draft.dates.has(date);
+        if (isOff) { b.classList.add('off'); b.append(el('span', 'tag', '不在')); }
+        if (isOff !== data.unavailable[view].includes(date)) b.classList.add('changed');
+        b.setAttribute('aria-pressed', isOff);
+        b.disabled = busy || date < today;
+        b.onclick = () => {
+          if (draft.dates.has(date)) draft.dates.delete(date); else draft.dates.add(date);
+          renderCalendar(); renderButtons();
+          const again = document.querySelector('[data-date="' + date + '"]');
+          if (again) again.focus();
+        };
+      }
+      b.setAttribute('aria-label', label);
+      cal.append(b);
+    }
+  }
+
+  function renderDetail() {
+    const box = $('detail');
+    box.hidden = view !== 'team';
+    if (box.hidden) return;
+    const off = offOn(selected);
+    const free = data.members.filter(p => !off.includes(p));
+    box.replaceChildren(
+      el('h3', '', dateText(selected)),
+      el('div', '', '不在：' + (off.map(p => p.name).join('、') || '無')),
+      el('div', '', '可出團：' + (free.map(p => p.name).join('、') || '無'))
+    );
+  }
+
+  function renderButtons() {
+    $('editor').hidden = view === 'team';
+    $('save').disabled = busy || !dirty();
+    $('discard').disabled = busy || !dirty();
+    $('name').disabled = busy;
+    $('refresh').disabled = busy;
+    $('save').textContent = busy ? '請稍候…' : '儲存變更';
+  }
+
+  // ----- actions -----
+  async function load() {
+    if (busy) return;
+    if (dirty() && !confirm('重新整理會捨棄尚未儲存的變更，確定繼續嗎？')) return;
+    busy = true;
+    if (data) render();
+    status('載入中…');
+    try {
+      data = await call('getData');
+      startDraft();
+      status('');
+    } catch (e) {
+      status('載入失敗：' + e.message, true);
+    }
+    busy = false;
+    if (data) render();
+  }
+
+  async function save() {
+    const c = changes();
+    if (busy || !c) return;
+    if (c.name === '') return status('名稱不可空白。', true);
+    if (c.name !== null && data.members.some(m => m.id !== view && m.name.toLowerCase() === c.name.toLowerCase())) {
+      return status('已有其他成員使用此名稱。', true);
+    }
+    busy = true;
+    render();
+    status('儲存中…');
+    try {
+      data = await call('saveMember', c);
+      startDraft();
+      status('已儲存。');
+    } catch (e) {
+      status('儲存失敗：' + e.message, true);   // draft is kept so the user can retry
+    }
+    busy = false;
+    render();
+  }
+
+  $('save').onclick = save;
+  $('discard').onclick = () => { startDraft(); status(''); render(); };
+  $('name').oninput = e => { draft.name = e.target.value; renderButtons(); };
+  $('refresh').onclick = load;
+  const move = n => { if (!data) return; shown = new Date(shown.getFullYear(), shown.getMonth() + n, 1); renderCalendar(); };
+  $('prev').onclick = () => move(-1);
+  $('next').onclick = () => move(1);
+  $('todayBtn').onclick = () => {
+    if (!data) return;
+    shown = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    selected = today;
+    renderCalendar(); renderDetail();
+  };
+  window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  $('demo').hidden = connected;
+  load();
+})();
+</script>
+</body>
+</html>
