@@ -117,7 +117,7 @@
   let selected = today;
 
   // ----- server calls -----
-  let memoryCode = '';   // fallback when browser storage is blocked
+  let memoryCode = '123';   // fallback when browser storage is blocked
   function getCode() {
     try { return localStorage.getItem(CODE_KEY) || memoryCode; } catch (e) { return memoryCode; }
   }
